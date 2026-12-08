@@ -18,3 +18,6 @@ cp .env.example .env.local   # NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE
 npm install
 npm run dev
 ```
+
+## 약관
+- `/terms` 이용약관 · `/privacy` 개인정보처리방침 (barosocial 것을 교강사 지원서에 맞게 고침, 2026-12-08 시행). 지원폼 하단에 링크.

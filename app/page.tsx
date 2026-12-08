@@ -9,6 +9,7 @@
  */
 
 import Image from "next/image";
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import styles from "./ui.module.css";
@@ -291,6 +292,11 @@ function RecruitForm({ source }: { source: Source }) {
         <footer className={formStyles.footer}>
           <Image src="/hanpyeong-education-footer-logo.png" alt="한평생원격교육원" width={790} height={171} className={formStyles.footerLogo} />
           <p>대표 양병웅 | 사업자등록번호 227-88-03196</p>
+          <nav>
+            <Link href="/terms">이용약관</Link>
+            <span>|</span>
+            <Link href="/privacy">개인정보처리방침</Link>
+          </nav>
           <p className={formStyles.copyright}>2026 © KorhrdGroupCo., Ltd. All rights reserved.</p>
         </footer>
       </div>
