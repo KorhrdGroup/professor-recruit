@@ -1,0 +1,40 @@
+/* 학교명 자동완성 — 입력칸 바로 아래 뜨는 목록 */
+.wrap {
+  position: relative;
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 280px;
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #e5e8eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.option {
+  padding: 10px 14px;
+  color: #191f28;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.optionActive {
+  background: #f2f6fd;
+  color: #2463d2;
+}
+
+.note {
+  padding: 8px 14px 4px;
+  border-top: 1px solid #f2f4f6;
+  color: #8b95a1;
+  font-size: 12px;
+}

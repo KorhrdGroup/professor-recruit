@@ -1,0 +1,36 @@
+/* 교강사 상시 모집 지원폼 — /form 과 같은 모양(form.module.css)에 이 폼에만 있는 칸 */
+.fieldChoices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.educationChoices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.optionalTag {
+  margin-left: 4px;
+  color: #8b95a1;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.intro {
+  margin: 10px 0 0;
+  color: #4e5968;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+@media (max-width: 480px) {
+  .educationChoices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
