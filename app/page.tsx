@@ -3,7 +3,7 @@
 /**
  * 학점은행제 지도교수 모집 지원폼 (2026-12-08) — barosocial /form 과 같은 모양, 적는 칸만 다르다.
  * 제출하면 /api/apply 가 오피스 「교수 DB」(professor_applicants)에 한 줄을 넣는다.
- *   필수: 이름 · 연락처 · 지원 분야(사회복지학 · 경영학, 여러 개) · 학력(학위 · 학교 · 전공, 여러 줄) · 주요 경력 · 개인정보 수집 및 이용 동의
+ *   필수: 이름 · 연락처 · 이메일(서류 제출 안내 메일 받는 주소, 12-08) · 지원 분야(사회복지학 · 경영학, 여러 개) · 학력(학위 · 학교 · 전공, 여러 줄) · 주요 경력 · 개인정보 수집 및 이용 동의
  *   12-08 사용자: 생년월일 · 강의가능과목 · 보유자격증 뺌, 지원 분야는 사회복지학 · 경영학만, 학력 여러 줄(박사 학위가 여럿인 분), 전문학사 추가
  * 지원 분야 · 학위 글자는 오피스 lib/professors/shared.ts 와 같아야 한다.
  */
@@ -33,16 +33,20 @@ function SourceHandler({ onSource }: { onSource: (s: Source) => void }) {
   return null;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 function RecruitForm({ source }: { source: Source }) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: "",
     contact: "",
+    email: "",
   });
   const [fields, setFields] = useState<string[]>([]);
   const [degrees, setDegrees] = useState<DegreeDraft[]>([emptyDegree()]);
   const [careers, setCareers] = useState<CareerDraft[]>([emptyCareer()]);
   const [contactError, setContactError] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -61,10 +65,15 @@ function RecruitForm({ source }: { source: Source }) {
     setContactError("");
   };
 
+  // 서류 제출 안내(자료실 전자계약 링크) 메일을 이 주소로 보낸다 — 오피스 isValidEmail 과 같은 규칙
+  const emailOk = EMAIL_RE.test(form.email.trim());
+  const emailError = emailTouched && form.email.trim() && !emailOk ? "이메일 주소를 확인해주세요" : "";
+
   const isFormValid =
     form.name.trim().length > 0 &&
     form.contact.replace(/[-\s]/g, "").length >= 10 &&
     !contactError &&
+    emailOk &&
     fields.length > 0 &&
     degreesValid(degrees) &&
     careersValid(careers) &&
@@ -142,6 +151,29 @@ function RecruitForm({ source }: { source: Source }) {
                     }}
                   />
                   {contactError && <p className={styles.errorMessage}>{contactError}</p>}
+                </div>
+
+                <div className={formStyles.field}>
+                  <label htmlFor="recruit-email" className={formStyles.label}>
+                    이메일 <span className={formStyles.required}>*</span>
+                  </label>
+                  <input
+                    id="recruit-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="example@email.com"
+                    className={formStyles.lineInput}
+                    value={form.email}
+                    maxLength={120}
+                    onChange={(e) => setForm({ ...form, email: e.target.value.replace(/\s/g, "") })}
+                    onBlur={() => setEmailTouched(true)}
+                  />
+                  {emailError ? (
+                    <p className={styles.errorMessage}>{emailError}</p>
+                  ) : (
+                    <p className={formStyles.hint}>서류 제출 안내를 이 메일로 보내드립니다.</p>
+                  )}
                 </div>
 
                 <div className={formStyles.field}>
@@ -251,7 +283,7 @@ function RecruitForm({ source }: { source: Source }) {
                 <p className={styles.modalPrivacyItem}>
                   <strong>2. 수집하는 개인정보 항목</strong>
                   <br />
-                  필수 - 이름, 연락처(휴대전화번호), 지원 분야, 학력(학위 · 학교명 · 전공명), 주요 경력
+                  필수 - 이름, 연락처(휴대전화번호), 이메일, 지원 분야, 학력(학위 · 학교명 · 전공명), 주요 경력
                 </p>
                 <p className={styles.modalPrivacyItem}>
                   <strong>3. 보유 및 이용 기간</strong>

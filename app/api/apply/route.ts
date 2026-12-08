@@ -62,12 +62,15 @@ export async function POST(request: NextRequest) {
 
   const name = str(body.name, 40);
   const digits = str(body.contact, 20).replace(/\D/g, '');
+  const email = str(body.email, 120).replace(/\s/g, '').toLowerCase();
   const fields = Array.isArray(body.fields) ? FIELDS.filter((f) => (body.fields as unknown[]).map(String).includes(f)) : [];
   const degrees = parseDegrees(body.degrees);
   const careers = parseCareers(body.careers);
 
   if (!name) return NextResponse.json({ error: '이름을 입력해주세요.' }, { status: 400 });
   if (!/^01[01]\d{7,8}$/.test(digits)) return NextResponse.json({ error: '연락처를 확인해주세요.' }, { status: 400 });
+  // 서류 제출 안내(오피스 자료실 전자계약 링크) 메일 받는 주소 — 오피스 isValidEmail 과 같은 규칙 (12-08 사용자 「이메일 필수」)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return NextResponse.json({ error: '이메일 주소를 확인해주세요.' }, { status: 400 });
   if (!fields.length) return NextResponse.json({ error: '지원 분야를 하나 이상 골라주세요.' }, { status: 400 });
   if (degrees.error) return NextResponse.json({ error: degrees.error }, { status: 400 });
   // 가장 높은 학위 줄(같은 학위면 먼저 적은 줄) — 오피스 목록 · 검색용 최종학력
@@ -92,6 +95,7 @@ export async function POST(request: NextRequest) {
   const { error } = await supabaseAdmin().from('professor_applicants').insert({
     name,
     phone,
+    email,
     fields,
     education: top.degree,
     school: top.school,
