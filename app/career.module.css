@@ -156,3 +156,23 @@
     display: none;
   }
 }
+
+/* 학력 — 학위는 펼침 목록 대신 지원 분야와 같은 선택 상자로 (12-08 사용자 「이쁘게」) */
+.degreeChoices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.degreeChoices .degreeChoice {
+  min-height: 40px;
+  padding: 6px 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .degreeChoices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

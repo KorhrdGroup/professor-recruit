@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * 교강사 상시 모집 지원폼 (2026-12-08) — barosocial /form 과 같은 모양, 적는 칸만 다르다.
+ * 학점은행제 지도교수 모집 지원폼 (2026-12-08) — barosocial /form 과 같은 모양, 적는 칸만 다르다.
  * 제출하면 /api/apply 가 오피스 「교수 DB」(professor_applicants)에 한 줄을 넣는다.
- *   필수: 이름 · 연락처 · 지원 분야(여러 개) · 최종학력 · 학교명 · 전공명 · 주요 경력 · 개인정보 수집 및 이용 동의
- *   선택: 강의가능과목 · 보유자격증
- * 지원 분야 · 최종학력 글자는 오피스 lib/professors/shared.ts 와 같아야 한다.
+ *   필수: 이름 · 연락처 · 지원 분야(사회복지학 · 경영학, 여러 개) · 학력(학위 · 학교 · 전공, 여러 줄) · 주요 경력 · 개인정보 수집 및 이용 동의
+ *   12-08 사용자: 생년월일 · 강의가능과목 · 보유자격증 뺌, 지원 분야는 사회복지학 · 경영학만, 학력 여러 줄(박사 학위가 여럿인 분), 전문학사 추가
+ * 지원 분야 · 학위 글자는 오피스 lib/professors/shared.ts 와 같아야 한다.
  */
 
 import Image from "next/image";
@@ -15,22 +15,10 @@ import { useSearchParams } from "next/navigation";
 import styles from "./ui.module.css";
 import formStyles from "./form.module.css";
 import recruitStyles from "./recruit.module.css";
-import SchoolInput from "./SchoolInput";
+import DegreeList, { degreesPayload, degreesValid, emptyDegree, type DegreeDraft } from "./DegreeList";
 import CareerList, { careersPayload, careersValid, emptyCareer, type CareerDraft } from "./CareerList";
 
-const FIELDS = [
-  "사회복지학",
-  "아동학·보육학",
-  "심리학·상담학",
-  "경영학",
-  "교육학·평생교육",
-  "가족학",
-  "건강·보건학",
-  "컴퓨터·정보통신",
-  "교양과목",
-  "기타분야",
-];
-const EDUCATIONS = ["학사", "석사", "박사 수료", "박사"];
+const FIELDS = ["사회복지학", "경영학"];
 
 type Source = { utm: string; material: string };
 
@@ -50,14 +38,9 @@ function RecruitForm({ source }: { source: Source }) {
   const [form, setForm] = useState({
     name: "",
     contact: "",
-    education: "",
-    school: "",
-    major: "",
-    subjects: "",
-    certificates: "",
   });
   const [fields, setFields] = useState<string[]>([]);
-  const [fieldOther, setFieldOther] = useState(""); // 「기타분야」를 고르면 적는 한 줄
+  const [degrees, setDegrees] = useState<DegreeDraft[]>([emptyDegree()]);
   const [careers, setCareers] = useState<CareerDraft[]>([emptyCareer()]);
   const [contactError, setContactError] = useState("");
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
@@ -83,10 +66,7 @@ function RecruitForm({ source }: { source: Source }) {
     form.contact.replace(/[-\s]/g, "").length >= 10 &&
     !contactError &&
     fields.length > 0 &&
-    (!fields.includes("기타분야") || fieldOther.trim().length > 0) &&
-    form.education.length > 0 &&
-    form.school.trim().length > 0 &&
-    form.major.trim().length > 0 &&
+    degreesValid(degrees) &&
     careersValid(careers) &&
     privacyAgreed;
 
@@ -96,7 +76,7 @@ function RecruitForm({ source }: { source: Source }) {
       const res = await fetch("/api/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, fields, careers: careersPayload(careers), fieldOther: fields.includes("기타분야") ? fieldOther : "", privacyAgreed, source: source.utm, material: source.material, website }),
+        body: JSON.stringify({ ...form, fields, degrees: degreesPayload(degrees), careers: careersPayload(careers), privacyAgreed, source: source.utm, material: source.material, website }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "지원서를 보내지 못했습니다.");
@@ -108,23 +88,6 @@ function RecruitForm({ source }: { source: Source }) {
     }
   };
 
-  const text = (key: keyof typeof form, label: string, placeholder: string, required = true) => (
-    <div className={formStyles.field}>
-      <label htmlFor={`recruit-${key}`} className={formStyles.label}>
-        {label} {required ? <span className={formStyles.required}>*</span> : <span className={recruitStyles.optionalTag}>(선택)</span>}
-      </label>
-      <input
-        id={`recruit-${key}`}
-        type="text"
-        placeholder={placeholder}
-        className={formStyles.lineInput}
-        value={form[key]}
-        maxLength={key === "subjects" || key === "certificates" ? 300 : 60}
-        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-      />
-    </div>
-  );
-
   return (
     <div className={formStyles.page}>
       <div className={formStyles.shell}>
@@ -135,7 +98,7 @@ function RecruitForm({ source }: { source: Source }) {
           {step === 1 && (
               <div className={`${formStyles.form} ${styles.enter}`}>
                 <div>
-                  <h1 className={formStyles.title}>교강사 상시 모집 지원</h1>
+                  <h1 className={formStyles.title}>학점은행제 지도교수 모집 지원</h1>
                   <p className={recruitStyles.intro}>한평생원격교육원과 함께할 교수님을 기다립니다. 적어주신 내용을 확인한 뒤 연락드리겠습니다.</p>
                 </div>
 
@@ -202,45 +165,15 @@ function RecruitForm({ source }: { source: Source }) {
                       );
                     })}
                   </div>
-                  {fields.includes("기타분야") && (
-                    <input
-                      type="text"
-                      className={formStyles.lineInput}
-                      placeholder="기타 분야를 입력해주세요"
-                      aria-label="기타 분야"
-                      value={fieldOther}
-                      maxLength={60}
-                      onChange={(e) => setFieldOther(e.target.value)}
-                    />
-                  )}
                 </div>
 
                 <div className={formStyles.field}>
-                  <p id="recruit-education-label" className={formStyles.label}>
-                    최종학력 <span className={formStyles.required}>*</span>
+                  <p className={formStyles.label}>
+                    학력 <span className={formStyles.required}>*</span>
                   </p>
-                  <div className={`${formStyles.choiceGrid} ${recruitStyles.educationChoices}`} role="radiogroup" aria-labelledby="recruit-education-label">
-                    {EDUCATIONS.map((opt) => (
-                      <label key={opt} className={`${formStyles.choiceBox} ${form.education === opt ? formStyles.choiceSelected : ""}`}>
-                        <input type="radio" name="education" value={opt} checked={form.education === opt} onChange={() => setForm({ ...form, education: opt })} className={formStyles.choiceInput} />
-                        <span>{opt}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <p className={formStyles.hint}>최종학력부터 적어주세요. 박사 학위가 여러 개면 「+ 학력 추가」로 모두 적어주세요.</p>
+                  <DegreeList value={degrees} onChange={setDegrees} />
                 </div>
-
-                <div className={formStyles.field}>
-                  <label htmlFor="recruit-school" className={formStyles.label}>
-                    학교명 <span className={formStyles.required}>*</span>
-                  </label>
-                  <SchoolInput
-                    id="recruit-school"
-                    value={form.school}
-                    onChange={(school) => setForm((f) => ({ ...f, school }))}
-                    placeholder="학교 이름을 입력하면 목록이 나옵니다"
-                  />
-                </div>
-                {text("major", "전공명", "전공명을 입력해주세요")}
 
                 <div className={formStyles.field}>
                   <p className={formStyles.label}>
@@ -249,9 +182,6 @@ function RecruitForm({ source }: { source: Source }) {
                   <p className={formStyles.hint}>강의 · 실무 경력을 하나씩 적고 「+ 경력 추가」로 늘려주세요.</p>
                   <CareerList value={careers} onChange={setCareers} />
                 </div>
-
-                {text("subjects", "강의가능과목", "예) 사회복지개론, 사회복지실천론", false)}
-                {text("certificates", "보유자격증", "예) 사회복지사 1급, 청소년상담사 2급", false)}
 
                 <div className={formStyles.consentSection}>
                   <div className={formStyles.consentRows}>
@@ -316,14 +246,12 @@ function RecruitForm({ source }: { source: Source }) {
                 <p className={styles.modalPrivacyItem}>
                   <strong>1. 개인정보 수집 및 이용 목적</strong>
                   <br />
-                  교강사 채용 지원서 접수, 자격 요건 검토 및 채용 절차 안내
+                  지도교수 채용 지원서 접수, 자격 요건 검토 및 채용 절차 안내
                 </p>
                 <p className={styles.modalPrivacyItem}>
                   <strong>2. 수집하는 개인정보 항목</strong>
                   <br />
-                  필수 - 이름, 연락처(휴대전화번호), 지원 분야(기타 분야 포함), 최종학력, 학교명, 전공명, 주요 경력
-                  <br />
-                  선택 - 강의가능과목, 보유자격증
+                  필수 - 이름, 연락처(휴대전화번호), 지원 분야, 학력(학위 · 학교명 · 전공명), 주요 경력
                 </p>
                 <p className={styles.modalPrivacyItem}>
                   <strong>3. 보유 및 이용 기간</strong>

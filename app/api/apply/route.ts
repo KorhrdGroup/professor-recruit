@@ -3,27 +3,35 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { formatSource } from '@/lib/sources';
 
 /**
- * 교강사 상시 모집 지원 (2026-12-08) — 첫 화면(app/page.tsx) 지원폼이 부른다.
+ * 학점은행제 지도교수 모집 지원 (2026-12-08) — 첫 화면(app/page.tsx) 지원폼이 부른다.
  * 오피스 「교수 DB」(professor_applicants 표)에 한 줄을 넣는다. 표 · 화면은 오피스(KorhrdGroupDB)가 주인:
- *   supabase/migrations/20261208_professor_applicants.sql · lib/professors/shared.ts (지원 분야 · 최종학력 글자를 맞춘다)
- * 강의가능과목은 쉼표로 나눠 과목 목록(모두 미승인)으로 넣는다 — 오피스에서 과목마다 승인(파랑) · 미승인(빨강)을 바꾼다.
+ *   supabase/migrations/20261208_professor_applicants.sql · lib/professors/shared.ts (지원 분야 · 학위 글자를 맞춘다)
+ * 학력은 여러 줄(degrees) — 가장 높은 학위 줄을 education · school · major 에도 적어 오피스 목록 · 검색에 쓴다.
+ * 12-08 사용자: 생년월일 · 강의가능과목 · 보유자격증은 받지 않는다(오피스에서 과목을 직접 넣는다).
  */
 
-const FIELDS = [
-  '사회복지학',
-  '아동학·보육학',
-  '심리학·상담학',
-  '경영학',
-  '교육학·평생교육',
-  '가족학',
-  '건강·보건학',
-  '컴퓨터·정보통신',
-  '교양과목',
-  '기타분야',
-];
-const EDUCATIONS = ['학사', '석사', '박사 수료', '박사'];
+const FIELDS = ['사회복지학', '경영학'];
+/** 낮은 것 → 높은 것 순서 — 가장 높은 학위를 고를 때 쓴다 */
+const DEGREES = ['전문학사', '학사', '석사', '박사 수료', '박사'];
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** 학력 줄 — { degree, school, major }. 잘못된 줄이 있으면 문구 */
+function parseDegrees(raw: unknown): { list: { degree: string; school: string; major: string }[]; error: string | null } {
+  if (!Array.isArray(raw) || raw.length === 0) return { list: [], error: '학력을 하나 이상 입력해주세요.' };
+  if (raw.length > 10) return { list: [], error: '학력은 10줄까지 적을 수 있습니다.' };
+  const list: { degree: string; school: string; major: string }[] = [];
+  for (const r of raw) {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const degree = str(o.degree, 10);
+    const school = str(o.school, 60);
+    const major = str(o.major, 60);
+    if (!DEGREES.includes(degree)) return { list: [], error: '학위를 골라주세요.' };
+    if (!school || !major) return { list: [], error: '학교명과 전공명을 입력해주세요.' };
+    list.push({ degree, school, major });
+  }
+  return { list, error: null };
+}
 
 const YM = /^(19[6-9]\d|20\d\d)-(0[1-9]|1[0-2])$/;
 
@@ -46,19 +54,6 @@ function parseCareers(raw: unknown): { list: { org: string; role: string; start:
   return { list, error: null };
 }
 
-function subjectsFromText(text: string) {
-  const seen = new Set<string>();
-  const out: { name: string; approved: boolean }[] = [];
-  for (const raw of text.split(/[,\n·/]+/)) {
-    const name = raw.trim().slice(0, 60);
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    out.push({ name, approved: false });
-    if (out.length >= 60) break;
-  }
-  return out;
-}
-
 export async function POST(request: NextRequest) {
   const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
@@ -68,18 +63,15 @@ export async function POST(request: NextRequest) {
   const name = str(body.name, 40);
   const digits = str(body.contact, 20).replace(/\D/g, '');
   const fields = Array.isArray(body.fields) ? FIELDS.filter((f) => (body.fields as unknown[]).map(String).includes(f)) : [];
-  const education = str(body.education, 20);
-  const school = str(body.school, 60);
-  const major = str(body.major, 60);
+  const degrees = parseDegrees(body.degrees);
   const careers = parseCareers(body.careers);
 
   if (!name) return NextResponse.json({ error: '이름을 입력해주세요.' }, { status: 400 });
   if (!/^01[01]\d{7,8}$/.test(digits)) return NextResponse.json({ error: '연락처를 확인해주세요.' }, { status: 400 });
   if (!fields.length) return NextResponse.json({ error: '지원 분야를 하나 이상 골라주세요.' }, { status: 400 });
-  const fieldOther = fields.includes('기타분야') ? str(body.fieldOther, 60) : '';
-  if (fields.includes('기타분야') && !fieldOther) return NextResponse.json({ error: '기타 분야를 입력해주세요.' }, { status: 400 });
-  if (!EDUCATIONS.includes(education)) return NextResponse.json({ error: '최종학력을 골라주세요.' }, { status: 400 });
-  if (!school || !major) return NextResponse.json({ error: '학교명과 전공명을 입력해주세요.' }, { status: 400 });
+  if (degrees.error) return NextResponse.json({ error: degrees.error }, { status: 400 });
+  // 가장 높은 학위 줄(같은 학위면 먼저 적은 줄) — 오피스 목록 · 검색용 최종학력
+  const top = degrees.list.reduce((a, b) => (DEGREES.indexOf(b.degree) > DEGREES.indexOf(a.degree) ? b : a));
   if (careers.error) return NextResponse.json({ error: careers.error }, { status: 400 });
   if (body.privacyAgreed !== true) return NextResponse.json({ error: '개인정보 수집 및 이용에 동의해주세요.' }, { status: 400 });
 
@@ -101,13 +93,11 @@ export async function POST(request: NextRequest) {
     name,
     phone,
     fields,
-    field_other: fieldOther,
-    education,
-    school,
-    major,
+    education: top.degree,
+    school: top.school,
+    major: top.major,
+    degrees: degrees.list,
     careers: careers.list,
-    subjects: subjectsFromText(str(body.subjects, 300)),
-    certificates: str(body.certificates, 300),
     privacy_agreed_at: new Date().toISOString(),
     source,
     created_via: 'form',

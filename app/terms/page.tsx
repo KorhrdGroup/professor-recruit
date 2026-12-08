@@ -3,7 +3,7 @@ import Link from "next/link";
 import styles from "./terms.module.css";
 import { termsData } from "./termsData";
 
-export const metadata: Metadata = { title: "이용약관 | 한평생원격교육원 교강사 모집" };
+export const metadata: Metadata = { title: "이용약관 | 한평생원격교육원 학점은행제 지도교수 모집" };
 
 /** 이용약관 (2026-12-08) — barosocial /terms 를 바탕으로 교강사 지원 접수에 맞게 고침 */
 export default function TermsPage() {

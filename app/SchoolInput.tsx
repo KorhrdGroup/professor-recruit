@@ -16,9 +16,11 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** 입력칸 모양 — 없으면 폼 기본 밑줄 칸 */
+  className?: string;
 };
 
-export default function SchoolInput({ id, value, onChange, placeholder }: Props) {
+export default function SchoolInput({ id, value, onChange, placeholder, className }: Props) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -62,7 +64,7 @@ export default function SchoolInput({ id, value, onChange, placeholder }: Props)
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
         placeholder={placeholder}
-        className={formStyles.lineInput}
+        className={className ?? formStyles.lineInput}
         value={value}
         maxLength={60}
         onChange={(e) => {
